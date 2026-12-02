@@ -20,7 +20,9 @@ const pool =
     connectionString: process.env.DATABASE_URL,
   });
 
-const adapter = new PrismaPg(pool);
+const adapter = new PrismaPg(pool, {
+  schema: process.env.DATABASE_SCHEMA || undefined,
+});
 
 function createPrismaClient() {
   return new PrismaClient({
