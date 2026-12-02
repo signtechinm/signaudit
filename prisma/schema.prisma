@@ -1,0 +1,911 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  SUPER_ADMIN
+  ADMIN
+  MANAGER
+  ACCOUNTANT
+  PROJECT_COORDINATOR
+  STAFF
+  VIEWER
+}
+
+enum ClientStatus {
+  LEAD
+  ACTIVE
+  INACTIVE
+  BLOCKED
+}
+
+enum ClientType {
+  ONE_TIME
+  SUBSCRIPTION
+  RETAINER
+  RECURRING
+  LEAD
+}
+
+enum ProjectStatus {
+  PLANNED
+  ACTIVE
+  WAITING_FOR_CLIENT
+  WAITING_FOR_VENDOR
+  COMPLETED
+  CANCELLED
+  ON_HOLD
+}
+
+enum TaskPriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+enum TaskStatus {
+  PENDING
+  IN_PROGRESS
+  WAITING
+  COMPLETED
+  CANCELLED
+}
+
+enum FollowUpType {
+  CALL
+  WHATSAPP
+  EMAIL
+  MEETING
+  VISIT
+}
+
+enum FollowUpStatus {
+  PENDING
+  COMPLETED
+  MISSED
+}
+
+enum InvoiceStatus {
+  DRAFT
+  SENT
+  PARTIALLY_PAID
+  PAID
+  OVERDUE
+  CANCELLED
+}
+
+enum PaymentMode {
+  CASH
+  BANK_TRANSFER
+  UPI
+  CARD
+  CHEQUE
+  GATEWAY
+}
+
+enum VendorStatus {
+  ACTIVE
+  INACTIVE
+  BLOCKED
+}
+
+enum VendorTaskStatus {
+  PENDING
+  IN_PROGRESS
+  DELIVERED
+  CANCELLED
+}
+
+enum VendorBillStatus {
+  PENDING
+  PARTIALLY_PAID
+  PAID
+  CANCELLED
+}
+
+enum SubscriptionFrequency {
+  MONTHLY
+  QUARTERLY
+  YEARLY
+  CUSTOM
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  PAUSED
+  CANCELLED
+  EXPIRED
+}
+
+enum AccountType {
+  CASH
+  BANK
+  UPI
+  GATEWAY
+  OTHER
+}
+
+enum AccountTransactionType {
+  INCOME
+  EXPENSE
+  TRANSFER
+  ADJUSTMENT
+}
+
+enum IncomeCategoryType {
+  DELIVERY
+  PICKUP
+  BOTH
+  OTHER
+}
+
+enum EmployeeStatus {
+  ACTIVE
+  INACTIVE
+  LEFT
+}
+
+enum SalaryType {
+  MONTHLY
+  DAILY
+  HOURLY
+  CONTRACT
+}
+
+enum SalaryStatus {
+  DRAFT
+  PENDING
+  PAID
+  CANCELLED
+}
+
+enum NotificationType {
+  TASK_REMINDER
+  TASK_OVERDUE
+  FOLLOW_UP_REMINDER
+  INVOICE_DUE
+  INVOICE_OVERDUE
+  SUBSCRIPTION_RENEWAL
+  VENDOR_PAYMENT_DUE
+  SALARY_PAYMENT_DUE
+  GENERAL_REMINDER
+  DAILY_SUMMARY
+  SYSTEM
+}
+
+enum NotificationStatus {
+  UNREAD
+  READ
+  DISMISSED
+}
+
+enum AutomationChannel {
+  IN_APP
+  EMAIL
+  SMS
+  WHATSAPP
+}
+
+enum AutomationLogStatus {
+  SUCCESS
+  SKIPPED
+  FAILED
+}
+
+enum BusinessDocumentType {
+  QUOTATION
+  PROPOSAL
+  WORK_ORDER
+  AGREEMENT
+  LETTER
+}
+
+enum BusinessDocumentStatus {
+  DRAFT
+  SENT
+  ACCEPTED
+  REJECTED
+  EXPIRED
+  CANCELLED
+}
+
+enum ReminderFrequency {
+  ONCE
+  DAILY
+  WEEKLY
+  MONTHLY
+  YEARLY
+}
+
+model User {
+  id             String        @id @default(cuid())
+  name           String
+  email          String        @unique
+  passwordHash   String?
+  role           UserRole      @default(STAFF)
+  isActive       Boolean       @default(true)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  clients        Client[]      @relation("ClientOwner")
+  managedProjects Project[]    @relation("ProjectManager")
+  assignedTasks  Task[]        @relation("TaskAssignee")
+  followUps      FollowUp[]    @relation("FollowUpAssignee")
+  activities     ActivityLog[]
+  notifications  Notification[] @relation("UserNotifications")
+}
+
+model Client {
+  id          String          @id @default(cuid())
+  name        String
+  companyName String?
+  email       String?
+  phone       String?
+  address     String?
+  taxNumber   String?
+  type        ClientType      @default(LEAD)
+  status      ClientStatus    @default(LEAD)
+  notes       String?
+  ownerId     String?
+  owner       User?           @relation("ClientOwner", fields: [ownerId], references: [id])
+  contacts    ClientContact[]
+  projects    Project[]
+  tasks       Task[]
+  followUps   FollowUp[]
+  invoices    Invoice[]
+  documents   BusinessDocument[]
+  payments    Payment[]
+  subscriptions Subscription[]
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  @@index([status])
+  @@index([ownerId])
+}
+
+model ClientContact {
+  id        String   @id @default(cuid())
+  clientId  String
+  client    Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  name      String
+  role      String?
+  phone     String?
+  email     String?
+  isPrimary Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Project {
+  id          String        @id @default(cuid())
+  projectNo   String        @unique
+  name        String
+  type        String
+  description String?
+  budget      Decimal?      @db.Decimal(12, 2)
+  startDate   DateTime?
+  expectedEnd DateTime?
+  actualEnd   DateTime?
+  status      ProjectStatus @default(PLANNED)
+  clientId    String
+  client      Client        @relation(fields: [clientId], references: [id])
+  managerId   String?
+  manager     User?         @relation("ProjectManager", fields: [managerId], references: [id])
+  tasks       Task[]
+  followUps   FollowUp[]
+  invoices    Invoice[]
+  documents   BusinessDocument[]
+  vendorTasks VendorTask[]
+  vendorBills VendorBill[]
+  expenses    Expense[]
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([clientId])
+  @@index([managerId])
+  @@index([status])
+}
+
+model Task {
+  id          String       @id @default(cuid())
+  title       String
+  description String?
+  priority    TaskPriority @default(NORMAL)
+  status      TaskStatus   @default(PENDING)
+  dueDate     DateTime?
+  reminderAt  DateTime?
+  completedAt DateTime?
+  clientId    String?
+  client      Client?      @relation(fields: [clientId], references: [id])
+  projectId   String?
+  project     Project?     @relation(fields: [projectId], references: [id])
+  assigneeId  String?
+  assignee    User?        @relation("TaskAssignee", fields: [assigneeId], references: [id])
+  comments    TaskComment[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@index([status])
+  @@index([priority])
+  @@index([dueDate])
+  @@index([assigneeId])
+}
+
+model TaskComment {
+  id        String   @id @default(cuid())
+  taskId    String
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  body      String
+  createdAt DateTime @default(now())
+}
+
+model FollowUp {
+  id            String         @id @default(cuid())
+  type          FollowUpType
+  status        FollowUpStatus @default(PENDING)
+  scheduledAt   DateTime
+  completedAt   DateTime?
+  notes         String?
+  nextFollowUp  DateTime?
+  clientId      String
+  client        Client         @relation(fields: [clientId], references: [id])
+  projectId     String?
+  project       Project?       @relation(fields: [projectId], references: [id])
+  assigneeId    String?
+  assignee      User?          @relation("FollowUpAssignee", fields: [assigneeId], references: [id])
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  @@index([status])
+  @@index([scheduledAt])
+  @@index([assigneeId])
+}
+
+model ActivityLog {
+  id        String   @id @default(cuid())
+  actorId   String?
+  actor     User?    @relation(fields: [actorId], references: [id])
+  action    String
+  entity    String
+  entityId  String?
+  metadata  Json?
+  createdAt DateTime @default(now())
+
+  @@index([actorId])
+  @@index([entity])
+}
+
+model Invoice {
+  id          String        @id @default(cuid())
+  invoiceNo   String        @unique
+  invoiceDate DateTime      @default(now())
+  dueDate     DateTime?
+  status      InvoiceStatus @default(DRAFT)
+  subtotal    Decimal       @default(0) @db.Decimal(12, 2)
+  discount    Decimal       @default(0) @db.Decimal(12, 2)
+  tax         Decimal       @default(0) @db.Decimal(12, 2)
+  total       Decimal       @default(0) @db.Decimal(12, 2)
+  paidAmount  Decimal       @default(0) @db.Decimal(12, 2)
+  balance     Decimal       @default(0) @db.Decimal(12, 2)
+  notes       String?
+  clientId    String
+  client      Client        @relation(fields: [clientId], references: [id])
+  projectId   String?
+  project     Project?      @relation(fields: [projectId], references: [id])
+  subscriptionId String?
+  subscription   Subscription? @relation(fields: [subscriptionId], references: [id])
+  items       InvoiceItem[]
+  payments    Payment[]
+  emailLogs   InvoiceEmailLog[]
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([clientId])
+  @@index([projectId])
+  @@index([subscriptionId])
+  @@index([status])
+  @@index([invoiceDate])
+}
+
+model InvoiceEmailLog {
+  id        String   @id @default(cuid())
+  invoiceId String
+  invoice   Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  sentTo    String
+  subject   String
+  body      String?
+  createdAt DateTime @default(now())
+
+  @@index([invoiceId])
+}
+
+model InvoiceItem {
+  id          String   @id @default(cuid())
+  invoiceId   String
+  invoice     Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  description String
+  quantity    Decimal  @default(1) @db.Decimal(10, 2)
+  rate        Decimal  @default(0) @db.Decimal(12, 2)
+  amount      Decimal  @default(0) @db.Decimal(12, 2)
+  createdAt   DateTime @default(now())
+}
+
+model BusinessDocument {
+  id          String                 @id @default(cuid())
+  documentNo  String                 @unique
+  type        BusinessDocumentType
+  status      BusinessDocumentStatus @default(DRAFT)
+  title       String
+  subject     String?
+  documentDate DateTime              @default(now())
+  validUntil  DateTime?
+  subtotal    Decimal                @default(0) @db.Decimal(12, 2)
+  discount    Decimal                @default(0) @db.Decimal(12, 2)
+  tax         Decimal                @default(0) @db.Decimal(12, 2)
+  total       Decimal                @default(0) @db.Decimal(12, 2)
+  terms       String?
+  notes       String?
+  clientId    String
+  client      Client                 @relation(fields: [clientId], references: [id])
+  projectId   String?
+  project     Project?               @relation(fields: [projectId], references: [id])
+  items       BusinessDocumentItem[]
+  createdAt   DateTime               @default(now())
+  updatedAt   DateTime               @updatedAt
+
+  @@index([clientId])
+  @@index([projectId])
+  @@index([type])
+  @@index([status])
+  @@index([documentDate])
+}
+
+model BusinessDocumentItem {
+  id          String           @id @default(cuid())
+  documentId  String
+  document    BusinessDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  description String
+  quantity    Decimal          @default(1) @db.Decimal(10, 2)
+  rate        Decimal          @default(0) @db.Decimal(12, 2)
+  amount      Decimal          @default(0) @db.Decimal(12, 2)
+  createdAt   DateTime         @default(now())
+}
+
+model Payment {
+  id             String      @id @default(cuid())
+  receiptNo      String      @unique
+  paymentDate    DateTime    @default(now())
+  amount         Decimal     @db.Decimal(12, 2)
+  mode           PaymentMode
+  transactionRef String?
+  notes          String?
+  clientId       String
+  client         Client      @relation(fields: [clientId], references: [id])
+  invoiceId      String?
+  invoice        Invoice?    @relation(fields: [invoiceId], references: [id])
+  collectedById  String?
+  createdAt      DateTime    @default(now())
+
+  @@index([clientId])
+  @@index([invoiceId])
+  @@index([paymentDate])
+}
+
+model Vendor {
+  id           String        @id @default(cuid())
+  name         String
+  contactName  String?
+  phone        String?
+  email        String?
+  address      String?
+  serviceType  String?
+  paymentTerms String?
+  rating       Int?
+  remarks      String?
+  status       VendorStatus  @default(ACTIVE)
+  tasks        VendorTask[]
+  bills        VendorBill[]
+  payments     VendorPayment[]
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  @@index([status])
+}
+
+model VendorTask {
+  id          String           @id @default(cuid())
+  title       String
+  description String?
+  dueDate     DateTime?
+  status      VendorTaskStatus @default(PENDING)
+  vendorId    String
+  vendor      Vendor           @relation(fields: [vendorId], references: [id])
+  projectId   String?
+  project     Project?         @relation(fields: [projectId], references: [id])
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@index([vendorId])
+  @@index([projectId])
+  @@index([status])
+}
+
+model VendorBill {
+  id          String           @id @default(cuid())
+  billNo      String?
+  billDate    DateTime         @default(now())
+  dueDate     DateTime?
+  amount      Decimal          @db.Decimal(12, 2)
+  paidAmount  Decimal          @default(0) @db.Decimal(12, 2)
+  balance     Decimal          @default(0) @db.Decimal(12, 2)
+  status      VendorBillStatus @default(PENDING)
+  notes       String?
+  vendorId    String
+  vendor      Vendor           @relation(fields: [vendorId], references: [id])
+  projectId   String?
+  project     Project?         @relation(fields: [projectId], references: [id])
+  payments    VendorPayment[]
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@index([vendorId])
+  @@index([projectId])
+  @@index([status])
+}
+
+model VendorPayment {
+  id             String      @id @default(cuid())
+  paymentDate    DateTime    @default(now())
+  amount         Decimal     @db.Decimal(12, 2)
+  mode           PaymentMode
+  transactionRef String?
+  notes          String?
+  vendorId       String
+  vendor         Vendor      @relation(fields: [vendorId], references: [id])
+  billId         String?
+  bill           VendorBill? @relation(fields: [billId], references: [id])
+  createdAt      DateTime    @default(now())
+
+  @@index([vendorId])
+  @@index([billId])
+  @@index([paymentDate])
+}
+
+model ExpenseCategory {
+  id        String    @id @default(cuid())
+  name      String    @unique
+  expenses  Expense[]
+  createdAt DateTime  @default(now())
+}
+
+model Expense {
+  id          String          @id @default(cuid())
+  title       String
+  expenseDate DateTime        @default(now())
+  amount      Decimal         @db.Decimal(12, 2)
+  mode        PaymentMode
+  notes       String?
+  categoryId  String?
+  category    ExpenseCategory? @relation(fields: [categoryId], references: [id])
+  projectId   String?
+  project     Project?        @relation(fields: [projectId], references: [id])
+  createdAt   DateTime        @default(now())
+
+  @@index([categoryId])
+  @@index([projectId])
+  @@index([expenseDate])
+}
+
+model SubscriptionPlan {
+  id          String                @id @default(cuid())
+  name        String
+  description String?
+  frequency   SubscriptionFrequency
+  amount      Decimal               @db.Decimal(12, 2)
+  isActive    Boolean               @default(true)
+  subscriptions Subscription[]
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
+
+  @@index([frequency])
+  @@index([isActive])
+}
+
+model Subscription {
+  id                 String             @id @default(cuid())
+  serviceName        String
+  frequency          SubscriptionFrequency
+  amount             Decimal            @db.Decimal(12, 2)
+  startDate          DateTime
+  renewalDate        DateTime
+  status             SubscriptionStatus @default(ACTIVE)
+  autoInvoiceEnabled Boolean            @default(true)
+  notes              String?
+  clientId           String
+  client             Client             @relation(fields: [clientId], references: [id])
+  planId             String?
+  plan               SubscriptionPlan?   @relation(fields: [planId], references: [id])
+  invoices           Invoice[]
+  invoiceRuns        SubscriptionInvoiceRun[]
+  renewalNotifications RenewalNotification[]
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  @@index([clientId])
+  @@index([planId])
+  @@index([status])
+  @@index([renewalDate])
+}
+
+model SubscriptionInvoiceRun {
+  id             String       @id @default(cuid())
+  subscriptionId String
+  subscription   Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  invoiceId      String?
+  runDate        DateTime     @default(now())
+  notes          String?
+
+  @@index([subscriptionId])
+  @@index([invoiceId])
+}
+
+model RenewalNotification {
+  id             String       @id @default(cuid())
+  subscriptionId String
+  subscription   Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  notifyOn       DateTime
+  channel        String       @default("IN_APP")
+  status         String       @default("PENDING")
+  createdAt      DateTime     @default(now())
+
+  @@index([subscriptionId])
+  @@index([notifyOn])
+  @@index([status])
+}
+
+model AccountCategory {
+  id           String               @id @default(cuid())
+  name         String               @unique
+  type         AccountTransactionType
+  transactions AccountTransaction[]
+  createdAt    DateTime             @default(now())
+}
+
+model IncomeCategory {
+  id        String             @id @default(cuid())
+  name      String             @unique
+  type      IncomeCategoryType
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
+
+  @@index([type])
+}
+
+model CashBankAccount {
+  id           String               @id @default(cuid())
+  name         String
+  type         AccountType
+  openingBalance Decimal             @default(0) @db.Decimal(12, 2)
+  isActive     Boolean              @default(true)
+  transactions AccountTransaction[]
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+
+  @@index([type])
+  @@index([isActive])
+}
+
+model AccountTransaction {
+  id          String                 @id @default(cuid())
+  transactionDate DateTime           @default(now())
+  type        AccountTransactionType
+  title       String
+  amount      Decimal                @db.Decimal(12, 2)
+  notes       String?
+  accountId   String
+  account     CashBankAccount        @relation(fields: [accountId], references: [id])
+  categoryId  String?
+  category    AccountCategory?       @relation(fields: [categoryId], references: [id])
+  createdAt   DateTime               @default(now())
+
+  @@index([transactionDate])
+  @@index([type])
+  @@index([accountId])
+  @@index([categoryId])
+}
+
+model Employee {
+  id              String            @id @default(cuid())
+  name            String
+  role            String?
+  phone           String?
+  email           String?
+  joiningDate     DateTime?
+  salaryType      SalaryType        @default(MONTHLY)
+  baseSalary      Decimal           @default(0) @db.Decimal(12, 2)
+  bankName        String?
+  bankAccountNo   String?
+  bankIfsc        String?
+  status          EmployeeStatus    @default(ACTIVE)
+  salaryStructures SalaryStructure[]
+  salaryRecords   SalaryRecord[]
+  advances        SalaryAdvance[]
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  @@index([status])
+}
+
+model SalaryStructure {
+  id          String   @id @default(cuid())
+  employeeId  String
+  employee    Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  baseSalary  Decimal  @default(0) @db.Decimal(12, 2)
+  allowances  Decimal  @default(0) @db.Decimal(12, 2)
+  deductions  Decimal  @default(0) @db.Decimal(12, 2)
+  effectiveFrom DateTime @default(now())
+  createdAt   DateTime @default(now())
+
+  @@index([employeeId])
+  @@index([effectiveFrom])
+}
+
+model SalaryRecord {
+  id          String        @id @default(cuid())
+  employeeId  String
+  employee    Employee      @relation(fields: [employeeId], references: [id])
+  salaryMonth String
+  baseSalary  Decimal       @default(0) @db.Decimal(12, 2)
+  allowances  Decimal       @default(0) @db.Decimal(12, 2)
+  deductions  Decimal       @default(0) @db.Decimal(12, 2)
+  advance     Decimal       @default(0) @db.Decimal(12, 2)
+  netPayable  Decimal       @default(0) @db.Decimal(12, 2)
+  paidAmount  Decimal       @default(0) @db.Decimal(12, 2)
+  status      SalaryStatus  @default(PENDING)
+  notes       String?
+  payments    SalaryPayment[]
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@unique([employeeId, salaryMonth])
+  @@index([salaryMonth])
+  @@index([status])
+}
+
+model SalaryAdvance {
+  id          String   @id @default(cuid())
+  employeeId  String
+  employee    Employee @relation(fields: [employeeId], references: [id])
+  advanceDate DateTime @default(now())
+  amount      Decimal  @db.Decimal(12, 2)
+  notes       String?
+  createdAt   DateTime @default(now())
+
+  @@index([employeeId])
+  @@index([advanceDate])
+}
+
+model SalaryPayment {
+  id             String       @id @default(cuid())
+  salaryRecordId String
+  salaryRecord   SalaryRecord @relation(fields: [salaryRecordId], references: [id], onDelete: Cascade)
+  paymentDate    DateTime     @default(now())
+  amount         Decimal      @db.Decimal(12, 2)
+  mode           PaymentMode
+  transactionRef String?
+  notes          String?
+  createdAt      DateTime     @default(now())
+
+  @@index([salaryRecordId])
+  @@index([paymentDate])
+}
+
+model Notification {
+  id        String             @id @default(cuid())
+  type      NotificationType
+  status    NotificationStatus @default(UNREAD)
+  title     String
+  message   String
+  dueAt     DateTime?
+  entity    String?
+  entityId  String?
+  userId    String?
+  user      User?              @relation("UserNotifications", fields: [userId], references: [id])
+  createdAt DateTime           @default(now())
+  readAt    DateTime?
+
+  @@index([status])
+  @@index([type])
+  @@index([dueAt])
+  @@index([userId])
+}
+
+model ReminderSetting {
+  id         String            @id @default(cuid())
+  type       NotificationType  @unique
+  channel    AutomationChannel @default(IN_APP)
+  enabled    Boolean           @default(true)
+  daysBefore Int               @default(0)
+  hour       Int               @default(9)
+  createdAt  DateTime          @default(now())
+  updatedAt  DateTime          @updatedAt
+}
+
+model AutomationLog {
+  id        String              @id @default(cuid())
+  jobName   String
+  status    AutomationLogStatus
+  message   String
+  createdAt DateTime            @default(now())
+
+  @@index([jobName])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model AppSetting {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     String
+  group     String   @default("general")
+  label     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([group])
+}
+
+model GeneralReminderCategory {
+  id                      String             @id @default(cuid())
+  name                    String             @unique
+  type                    String?
+  description             String?
+  defaultNotificationDays Int                @default(7)
+  defaultFrequency        ReminderFrequency  @default(ONCE)
+  reminders               GeneralReminder[]
+  createdAt               DateTime           @default(now())
+  updatedAt               DateTime           @updatedAt
+}
+
+model GeneralReminder {
+  id               String                  @id @default(cuid())
+  name             String
+  type             String?
+  link             String?
+  username         String?
+  passwordCipher   String?
+  expiryDate       DateTime
+  notificationDays Int                     @default(7)
+  frequency        ReminderFrequency       @default(ONCE)
+  notes            String?
+  isActive         Boolean                 @default(true)
+  lastNotifiedAt   DateTime?
+  categoryId       String
+  category         GeneralReminderCategory @relation(fields: [categoryId], references: [id])
+  createdAt        DateTime                @default(now())
+  updatedAt        DateTime                @updatedAt
+
+  @@index([categoryId])
+  @@index([expiryDate])
+  @@index([isActive])
+}
+
+model PasswordVaultItem {
+  id             String   @id @default(cuid())
+  name           String
+  type           String?
+  link           String?
+  username       String
+  passwordCipher String
+  notes          String?
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([type])
+  @@index([isActive])
+}
