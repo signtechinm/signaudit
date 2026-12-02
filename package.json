@@ -16,7 +16,6 @@
     "automation:run": "node scripts/run-automation.mjs"
   },
   "dependencies": {
-    "@next/swc-darwin-arm64": "^16.2.10",
     "@prisma/adapter-pg": "^7.8.0",
     "@prisma/client": "^7.8.0",
     "@radix-ui/react-slot": "^1.1.0",
